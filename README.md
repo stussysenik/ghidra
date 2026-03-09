@@ -14,7 +14,16 @@ This repository is intentionally narrower than upstream Ghidra. The goal is a cr
 
 ## Status
 
-Early bootstrap. The project builds as a Zig package and will grow through parallel workstreams for the loader, decoder, IR/analysis, and CLI.
+Usable first milestone.
+
+Implemented today:
+
+- `x86-64 ELF` loader with sections, symbols, and loadable segments
+- x86-64 decoder for a useful core instruction subset
+- IR lifting for decoded instructions
+- basic block discovery, function discovery, and direct call-edge analysis
+- CLI commands for `inspect`, `disasm`, `lift`, and `analyze`
+- integration tests against a real ELF fixture
 
 ## Build
 
@@ -24,9 +33,17 @@ zig build test
 zig build run -- --help
 ```
 
+## CLI
+
+```sh
+zig build run -- inspect ./sample.elf
+zig build run -- disasm ./sample.elf --function caller
+zig build run -- lift ./sample.elf --function caller
+zig build run -- analyze ./sample.elf --json
+```
+
 ## References
 
 - Ghidra p-code operation reference: https://ghidra.re/ghidra_docs/languages/html/pcodedescription.html
 - System V AMD64 ABI: https://refspecs.linuxbase.org/elf/x86_64-abi-0.99.pdf
 - Zig documentation: https://ziglang.org/documentation/master/
-
