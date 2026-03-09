@@ -1,0 +1,17 @@
+.{
+    .name = .ghidra_zig,
+    .version = "0.1.0-dev",
+    .fingerprint = 0xc80ea3f5868b4e78,
+    .minimum_zig_version = "0.15.2",
+    .dependencies = .{},
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+        "tests",
+        "docs",
+        "README.md",
+        "LICENSE-MIT",
+        "LICENSE-APACHE",
+    },
+}
