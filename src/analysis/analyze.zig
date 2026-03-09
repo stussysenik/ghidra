@@ -59,16 +59,16 @@ pub const AnalysisResult = struct {
 };
 
 pub fn analyzeBinary(allocator: std.mem.Allocator, binary: *const model.Binary) std.mem.Allocator.Error!AnalysisResult {
-    var functions = std.ArrayList(Function).init(allocator);
+    var functions = std.array_list.Managed(Function).init(allocator);
     errdefer {
         for (functions.items) |*function| function.deinit();
         functions.deinit();
     }
 
-    var call_edges = std.ArrayList(CallEdge).init(allocator);
+    var call_edges = std.array_list.Managed(CallEdge).init(allocator);
     errdefer call_edges.deinit();
 
-    var imports = std.ArrayList(ImportSymbol).init(allocator);
+    var imports = std.array_list.Managed(ImportSymbol).init(allocator);
     errdefer {
         for (imports.items) |item| allocator.free(item.name);
         imports.deinit();
@@ -76,7 +76,7 @@ pub fn analyzeBinary(allocator: std.mem.Allocator, binary: *const model.Binary) 
 
     try collectImports(allocator, binary, &imports);
 
-    var queue = std.ArrayList(FunctionSeed).init(allocator);
+    var queue = std.array_list.Managed(FunctionSeed).init(allocator);
     defer queue.deinit();
 
     var queued = std.AutoHashMap(u64, void).init(allocator);
@@ -117,7 +117,7 @@ const FunctionSeed = struct {
 
 fn seedFunctions(
     binary: *const model.Binary,
-    queue: *std.ArrayList(FunctionSeed),
+    queue: *std.array_list.Managed(FunctionSeed),
     queued: *std.AutoHashMap(u64, void),
 ) std.mem.Allocator.Error!void {
     if (binary.entry_point != 0 and binary.imageOffsetForAddress(binary.entry_point) != null) {
@@ -138,7 +138,7 @@ fn seedFunctions(
 }
 
 fn enqueueSeed(
-    queue: *std.ArrayList(FunctionSeed),
+    queue: *std.array_list.Managed(FunctionSeed),
     queued: *std.AutoHashMap(u64, void),
     seed: FunctionSeed,
 ) std.mem.Allocator.Error!void {
@@ -151,20 +151,20 @@ fn analyzeFunction(
     allocator: std.mem.Allocator,
     binary: *const model.Binary,
     seed: FunctionSeed,
-    function_queue: *std.ArrayList(FunctionSeed),
+    function_queue: *std.array_list.Managed(FunctionSeed),
     queued: *std.AutoHashMap(u64, void),
-    call_edges: *std.ArrayList(CallEdge),
+    call_edges: *std.array_list.Managed(CallEdge),
 ) std.mem.Allocator.Error!Function {
-    var instructions = std.ArrayList(instruction.Instruction).init(allocator);
+    var instructions = std.array_list.Managed(instruction.Instruction).init(allocator);
     errdefer instructions.deinit();
 
-    var blocks = std.ArrayList(cfg.BasicBlock).init(allocator);
+    var blocks = std.array_list.Managed(cfg.BasicBlock).init(allocator);
     errdefer blocks.deinit();
 
     var seen_instruction = std.AutoHashMap(u64, void).init(allocator);
     defer seen_instruction.deinit();
 
-    var pending_blocks = std.ArrayList(u64).init(allocator);
+    var pending_blocks = std.array_list.Managed(u64).init(allocator);
     defer pending_blocks.deinit();
     try pending_blocks.append(seed.entry_address);
 
@@ -309,7 +309,7 @@ fn findFunctionSymbol(binary: *const model.Binary, address: u64) ?model.Symbol {
 fn collectImports(
     allocator: std.mem.Allocator,
     binary: *const model.Binary,
-    imports: *std.ArrayList(ImportSymbol),
+    imports: *std.array_list.Managed(ImportSymbol),
 ) std.mem.Allocator.Error!void {
     for (binary.symbols) |symbol| {
         if (symbol.section_index != 0) continue;
@@ -331,7 +331,7 @@ fn containsImport(imports: []const ImportSymbol, name: []const u8) bool {
     return false;
 }
 
-fn appendCallEdge(edges: *std.ArrayList(CallEdge), edge: CallEdge) std.mem.Allocator.Error!void {
+fn appendCallEdge(edges: *std.array_list.Managed(CallEdge), edge: CallEdge) std.mem.Allocator.Error!void {
     for (edges.items) |existing| {
         if (existing.caller == edge.caller and existing.callee == edge.callee) return;
     }

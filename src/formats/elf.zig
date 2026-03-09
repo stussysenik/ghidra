@@ -55,13 +55,13 @@ fn parseOwnedImage(allocator: std.mem.Allocator, image: []u8) LoadError!model.Bi
         else => return error.UnsupportedType,
     };
 
-    var sections = std.ArrayList(model.Section).init(allocator);
+    var sections = std.array_list.Managed(model.Section).init(allocator);
     errdefer sections.deinit();
 
-    var segments = std.ArrayList(model.Segment).init(allocator);
+    var segments = std.array_list.Managed(model.Segment).init(allocator);
     errdefer segments.deinit();
 
-    var symbols = std.ArrayList(model.Symbol).init(allocator);
+    var symbols = std.array_list.Managed(model.Symbol).init(allocator);
     errdefer symbols.deinit();
 
     const section_headers = try readSectionHeaders(image, header.*);
@@ -83,7 +83,7 @@ fn parseOwnedImage(allocator: std.mem.Allocator, image: []u8) LoadError!model.Bi
 }
 
 fn parseSections(
-    sections: *std.ArrayList(model.Section),
+    sections: *std.array_list.Managed(model.Section),
     image: []const u8,
     section_headers: []align(1) const elf.Elf64_Shdr,
     section_name_table: []const u8,
@@ -100,21 +100,21 @@ fn parseSections(
             .flags = section_header.sh_flags,
         });
 
-        const end = try std.math.add(u64, section_header.sh_offset, section_header.sh_size);
+        const end = std.math.add(u64, section_header.sh_offset, section_header.sh_size) catch return error.TruncatedFile;
         if (section_header.sh_type != elf.SHT_NOBITS and end > image.len) return error.TruncatedFile;
     }
 }
 
 fn parseSegments(
-    segments: *std.ArrayList(model.Segment),
+    segments: *std.array_list.Managed(model.Segment),
     image: []const u8,
     header: elf.Elf64_Ehdr,
 ) LoadError!void {
     if (header.e_phnum == 0) return;
     const segment_size = @sizeOf(elf.Elf64_Phdr);
     const start: usize = header.e_phoff;
-    const total = try std.math.mul(usize, @intCast(header.e_phnum), segment_size);
-    const end = try std.math.add(usize, start, total);
+    const total = std.math.mul(usize, @intCast(header.e_phnum), segment_size) catch return error.InvalidProgramTable;
+    const end = std.math.add(usize, start, total) catch return error.InvalidProgramTable;
     if (end > image.len) return error.InvalidProgramTable;
 
     const headers = @as([*]align(1) const elf.Elf64_Phdr, @ptrCast(image.ptr + start))[0..header.e_phnum];
@@ -135,7 +135,7 @@ fn parseSegments(
 }
 
 fn parseSymbols(
-    symbols: *std.ArrayList(model.Symbol),
+    symbols: *std.array_list.Managed(model.Symbol),
     image: []const u8,
     section_headers: []align(1) const elf.Elf64_Shdr,
 ) LoadError!void {
@@ -178,8 +178,8 @@ fn readSectionHeaders(image: []const u8, header: elf.Elf64_Ehdr) LoadError![]ali
     if (header.e_shnum == 0) return &[0]elf.Elf64_Shdr{};
     const section_size = @sizeOf(elf.Elf64_Shdr);
     const start: usize = header.e_shoff;
-    const total = try std.math.mul(usize, @intCast(header.e_shnum), section_size);
-    const end = try std.math.add(usize, start, total);
+    const total = std.math.mul(usize, @intCast(header.e_shnum), section_size) catch return error.InvalidSectionTable;
+    const end = std.math.add(usize, start, total) catch return error.InvalidSectionTable;
     if (end > image.len) return error.InvalidSectionTable;
 
     return @as([*]align(1) const elf.Elf64_Shdr, @ptrCast(image.ptr + start))[0..header.e_shnum];
@@ -198,7 +198,7 @@ fn readSectionNameTable(
 fn readSectionData(image: []const u8, section: elf.Elf64_Shdr) LoadError![]const u8 {
     if (section.sh_type == elf.SHT_NOBITS) return &[0]u8{};
     const start: usize = section.sh_offset;
-    const end = try std.math.add(usize, start, @intCast(section.sh_size));
+    const end = std.math.add(usize, start, @intCast(section.sh_size)) catch return error.TruncatedFile;
     if (end > image.len) return error.TruncatedFile;
     return image[start..end];
 }

@@ -229,7 +229,7 @@ pub fn decodeInstruction(bytes: []const u8, address: u64) DecodeError!instructio
             mnemonic = .mov;
             operands[0] = registerOperand(opcode - 0xb8 + rexBit(ctx.rex.b, 8), operandWidth(ctx.rex));
             operands[1] = .{ .immediate = .{
-                .value = if (ctx.rex.w) @bitCast(try ctx.readU64()) else @as(i64, @bitCast(try ctx.readU32())),
+                .value = if (ctx.rex.w) @bitCast(try ctx.readU64()) else @as(i64, @intCast(try ctx.readU32())),
                 .width = if (ctx.rex.w) .qword else .dword,
             } };
             operand_count = 2;
@@ -320,7 +320,7 @@ pub fn disassembleRange(
     const usable_len = if (max_bytes == 0) tail.len else @min(tail.len, max_bytes);
     const source = tail[0..usable_len];
 
-    var items = std.ArrayList(instruction.Instruction).init(allocator);
+    var items = std.array_list.Managed(instruction.Instruction).init(allocator);
     errdefer items.deinit();
 
     var cursor: usize = 0;
@@ -388,6 +388,7 @@ fn decodeRmOperand(ctx: *DecodeContext, modrm: ModRm, width: instruction.Width) 
             1 => 2,
             2 => 4,
             3 => 8,
+            else => unreachable,
         };
 
         if (!(raw_index == 0b100 and !ctx.rex.x)) {

@@ -11,7 +11,7 @@ pub fn liftInstructions(
     allocator: std.mem.Allocator,
     instructions: []const instruction.Instruction,
 ) std.mem.Allocator.Error![]ir.Op {
-    var ops = std.ArrayList(ir.Op).init(allocator);
+    var ops = std.array_list.Managed(ir.Op).init(allocator);
     errdefer ops.deinit();
 
     for (instructions) |item| {
@@ -32,7 +32,7 @@ pub fn liftRange(
     return liftInstructions(allocator, instructions);
 }
 
-fn appendInstruction(ops: *std.ArrayList(ir.Op), item: instruction.Instruction) !void {
+fn appendInstruction(ops: *std.array_list.Managed(ir.Op), item: instruction.Instruction) !void {
     switch (item.mnemonic) {
         .mov => {
             const dst = ir.valueFromOperand(item.operands[0]);
@@ -187,4 +187,3 @@ test "lifts instructions into IR" {
     try std.testing.expectEqual(ir.Opcode.add, ops[1].opcode);
     try std.testing.expectEqual(ir.Opcode.ret, ops[2].opcode);
 }
-
