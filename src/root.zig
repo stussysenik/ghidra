@@ -1,5 +1,9 @@
 const std = @import("std");
 const model = @import("model.zig");
+const analysis = @import("analysis/analyze.zig");
+const cfg = @import("analysis/cfg.zig");
+const ir = @import("analysis/ir.zig");
+const lifter = @import("analysis/lifter.zig");
 const elf_format = @import("formats/elf.zig");
 const x86_decoder = @import("arch/x86_64/decoder.zig");
 const x86_instruction = @import("arch/x86_64/instruction.zig");
@@ -22,6 +26,14 @@ pub const Operand = x86_instruction.Operand;
 pub const Register = x86_instruction.Register;
 pub const Mnemonic = x86_instruction.Mnemonic;
 pub const Width = x86_instruction.Width;
+pub const AnalyzeResult = analysis.AnalysisResult;
+pub const AnalyzeFunction = analysis.Function;
+pub const BasicBlock = cfg.BasicBlock;
+pub const CallEdge = analysis.CallEdge;
+pub const ImportSymbol = analysis.ImportSymbol;
+pub const FunctionSource = analysis.FunctionSource;
+pub const IrOp = ir.Op;
+pub const IrOpcode = ir.Opcode;
 
 pub fn loadElf(allocator: std.mem.Allocator, source: []const u8) ElfLoadError!Binary {
     return elf_format.load(allocator, source);
@@ -42,6 +54,19 @@ pub fn disassembleRange(
     max_bytes: usize,
 ) DisassembleError![]Instruction {
     return x86_decoder.disassembleRange(allocator, binary, start_address, max_bytes);
+}
+
+pub fn liftRange(
+    allocator: std.mem.Allocator,
+    binary: *const Binary,
+    start_address: u64,
+    max_bytes: usize,
+) lifter.LiftError![]IrOp {
+    return lifter.liftRange(allocator, binary, start_address, max_bytes);
+}
+
+pub fn analyze(allocator: std.mem.Allocator, binary: *const Binary) std.mem.Allocator.Error!AnalyzeResult {
+    return analysis.analyzeBinary(allocator, binary);
 }
 
 test "version string is present" {
