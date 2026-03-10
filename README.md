@@ -1,8 +1,8 @@
 # ghidra-zig
 
-`ghidra-zig` is a greenfield reverse-engineering core written in Zig.
+`ghidra-zig` is an experimental Zig port direction for Ghidra ideas, focused on a fast, lean native reverse-engineering core.
 
-This is not a line-for-line port of upstream Ghidra and it is not an argument that Ghidra is bad software. Ghidra is a mature, high-value reverse-engineering platform. This project exists because there is room for a smaller native analysis core with different tradeoffs: explicit memory control, lean distribution, embeddable library APIs, and a build pipeline centered on a systems language instead of a JVM application stack.
+This is not a line-for-line port of upstream Ghidra and it is not an argument that Ghidra is bad software. Ghidra is a mature, high-value reverse-engineering platform. This project exists as an experimental Zig-driven direction for the parts of the stack where a native implementation can be materially faster, leaner, easier to embed, and easier to ship.
 
 The first milestone targets `x86-64 ELF` and focuses on:
 
@@ -12,7 +12,7 @@ The first milestone targets `x86-64 ELF` and focuses on:
 - CFG and function discovery
 - A CLI plus reusable library API
 
-This repository is intentionally narrower than upstream Ghidra. The goal is a credible native analysis core first, then broader platform features later.
+This repository is intentionally narrower than upstream Ghidra. The goal is to prove that a Zig-based core can be fast, lean, explicit, and operationally simple before worrying about full platform parity.
 
 ## Intention
 
@@ -23,7 +23,7 @@ The purpose of this rewrite is to build the part of the reverse-engineering stac
 - exposing the result as both a CLI and a reusable library
 - keeping the core portable, scriptable, and easy to distribute as a native tool
 
-In other words, the intent is not "rewrite Ghidra because Zig is newer". The intent is "build a native RE core where Zig materially improves control, packaging, and systems-level correctness."
+In other words, the intent is not "rewrite Ghidra because Zig is newer". The intent is "use Zig to prove a fast, lean, native RE core where control, packaging, and systems-level correctness improve in ways that matter."
 
 ## Why Zig
 
@@ -34,8 +34,9 @@ Zig is a good fit for this project because it gives the reverse-engineering core
 - strong C interop for future ISA support, decoders, binary utilities, and OS integration
 - a built-in build system and cross-compilation story for shipping native tooling without a large runtime dependency chain
 - small operational surface area for embedding the core in other tools or distributing it as a single native binary
+- a practical path toward a faster and leaner analysis core than a JVM-centered deployment model
 
-That makes Zig more than a stylistic change here. It is part of the product direction: native-first, dependency-light, allocator-aware reverse-engineering infrastructure.
+That makes Zig more than a stylistic change here. It is part of the product direction: native-first, dependency-light, allocator-aware reverse-engineering infrastructure with a strong bias toward being fast and lean.
 
 ## Status
 
