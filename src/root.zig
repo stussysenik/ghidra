@@ -4,6 +4,7 @@ const analysis = @import("analysis/analyze.zig");
 pub const cli = @import("cli.zig");
 const cfg = @import("analysis/cfg.zig");
 const ir = @import("analysis/ir.zig");
+const importer = @import("import.zig");
 const lifter = @import("analysis/lifter.zig");
 const elf_format = @import("formats/elf.zig");
 const x86_decoder = @import("arch/x86_64/decoder.zig");
@@ -31,6 +32,10 @@ pub const AnalysisResult = analysis.AnalysisResult;
 pub const AnalyzeResult = AnalysisResult;
 pub const AnalysisFunction = analysis.Function;
 pub const AnalyzeFunction = AnalysisFunction;
+pub const ImportResult = importer.ImportResult;
+pub const ImportFunctionSeed = importer.FunctionSeed;
+pub const ImportSeedSource = importer.SeedSource;
+pub const ImportedSymbol = importer.ImportedSymbol;
 pub const BasicBlock = cfg.BasicBlock;
 pub const CallEdge = analysis.CallEdge;
 pub const ImportSymbol = analysis.ImportSymbol;
@@ -44,6 +49,18 @@ pub fn loadElf(allocator: std.mem.Allocator, source: []const u8) ElfLoadError!Bi
 
 pub fn loadElfFile(allocator: std.mem.Allocator, path: []const u8) ElfLoadError!Binary {
     return elf_format.loadFile(allocator, path);
+}
+
+pub fn importBinary(allocator: std.mem.Allocator, binary: *const Binary) std.mem.Allocator.Error!ImportResult {
+    return importer.importBinary(allocator, binary);
+}
+
+pub fn importElf(allocator: std.mem.Allocator, source: []const u8) ElfLoadError!ImportResult {
+    return importer.importElf(allocator, source);
+}
+
+pub fn importElfFile(allocator: std.mem.Allocator, path: []const u8) ElfLoadError!ImportResult {
+    return importer.importElfFile(allocator, path);
 }
 
 pub fn decodeInstruction(bytes: []const u8, address: u64) DecodeError!Instruction {

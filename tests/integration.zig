@@ -21,6 +21,28 @@ test "inspect reads a real ELF executable fixture" {
     try std.testing.expect(std.mem.indexOf(u8, output.items, "callee") != null);
 }
 
+test "import API and CLI expose import-stage summaries" {
+    const allocator = std.testing.allocator;
+    const path = try writeFixture(allocator);
+    defer cleanupFixture(allocator, path);
+
+    var summary = try ghidra_zig.importElfFile(allocator, path);
+    defer summary.deinit();
+
+    try std.testing.expectEqual(ghidra_zig.BinaryFormat.elf64_x86_64_little, summary.format);
+    try std.testing.expect(summary.function_seeds.len >= 2);
+    try std.testing.expect(summary.symbol_count >= summary.function_seeds.len);
+
+    var output = std.array_list.Managed(u8).init(allocator);
+    defer output.deinit();
+
+    try ghidra_zig.cli.run(allocator, output.writer(), &.{ "import", path, "--json" });
+    try std.testing.expect(std.mem.indexOf(u8, output.items, "\"schema_version\":1") != null);
+    try std.testing.expect(std.mem.indexOf(u8, output.items, "\"function_seed_count\":") != null);
+    try std.testing.expect(std.mem.indexOf(u8, output.items, "\"name\":\"caller\"") != null);
+    try std.testing.expect(std.mem.indexOf(u8, output.items, "\"name\":\"callee\"") != null);
+}
+
 test "disasm and lift work on named functions" {
     const allocator = std.testing.allocator;
     const path = try writeFixture(allocator);

@@ -55,17 +55,21 @@ fn parseOwnedImage(allocator: std.mem.Allocator, image: []u8) LoadError!model.Bi
         else => return error.UnsupportedType,
     };
 
+    const section_headers = try readSectionHeaders(image, header.*);
+    const section_name_table = try readSectionNameTable(image, header.*, section_headers);
+
     var sections = std.array_list.Managed(model.Section).init(allocator);
     errdefer sections.deinit();
+    try sections.ensureTotalCapacity(section_headers.len);
 
     var segments = std.array_list.Managed(model.Segment).init(allocator);
     errdefer segments.deinit();
+    try segments.ensureTotalCapacity(countLoadableSegments(header.*, image));
 
     var symbols = std.array_list.Managed(model.Symbol).init(allocator);
     errdefer symbols.deinit();
+    try symbols.ensureTotalCapacity(estimateSymbolCapacity(section_headers));
 
-    const section_headers = try readSectionHeaders(image, header.*);
-    const section_name_table = try readSectionNameTable(image, header.*, section_headers);
     try parseSections(&sections, image, section_headers, section_name_table);
     try parseSegments(&segments, image, header.*);
     try parseSymbols(&symbols, image, section_headers);
@@ -80,6 +84,38 @@ fn parseOwnedImage(allocator: std.mem.Allocator, image: []u8) LoadError!model.Bi
         .segments = try segments.toOwnedSlice(),
         .symbols = try symbols.toOwnedSlice(),
     };
+}
+
+fn countLoadableSegments(header: elf.Elf64_Ehdr, image: []const u8) usize {
+    if (header.e_phnum == 0) return 0;
+    const segment_size = @sizeOf(elf.Elf64_Phdr);
+    const start: usize = header.e_phoff;
+    const total = std.math.mul(usize, @intCast(header.e_phnum), segment_size) catch return 0;
+    const end = std.math.add(usize, start, total) catch return 0;
+    if (end > image.len) return 0;
+
+    const headers = @as([*]align(1) const elf.Elf64_Phdr, @ptrCast(image.ptr + start))[0..header.e_phnum];
+    var count: usize = 0;
+    for (headers) |segment| {
+        if (segment.p_type == elf.PT_LOAD) count += 1;
+    }
+    return count;
+}
+
+fn estimateSymbolCapacity(section_headers: []align(1) const elf.Elf64_Shdr) usize {
+    var total: usize = 0;
+    for (section_headers) |section_header| {
+        switch (section_header.sh_type) {
+            elf.SHT_SYMTAB, elf.SHT_DYNSYM => {},
+            else => continue,
+        }
+        if (section_header.sh_entsize == 0 or section_header.sh_size < section_header.sh_entsize) continue;
+
+        const entry_count = std.math.divFloor(u64, section_header.sh_size, section_header.sh_entsize) catch 0;
+        const usable_count = entry_count -| 1;
+        total = std.math.add(usize, total, @intCast(usable_count)) catch return total;
+    }
+    return total;
 }
 
 fn parseSections(

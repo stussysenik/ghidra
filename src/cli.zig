@@ -4,6 +4,7 @@ const analysis = @import("analysis/analyze.zig");
 const decoder = @import("arch/x86_64/decoder.zig");
 const instruction_fmt = @import("arch/x86_64/instruction.zig");
 const elf_format = @import("formats/elf.zig");
+const importer = @import("import.zig");
 const ir = @import("analysis/ir.zig");
 const lifter = @import("analysis/lifter.zig");
 const model = @import("model.zig");
@@ -36,6 +37,12 @@ pub fn run(allocator: std.mem.Allocator, writer: anytype, args: []const []const 
         return;
     }
 
+    if (std.mem.eql(u8, args[0], "import")) {
+        if (args.len < 2 or args.len > 3) return error.InvalidArguments;
+        try importCommand(allocator, writer, args[1], args.len == 3 and std.mem.eql(u8, args[2], "--json"));
+        return;
+    }
+
     if (std.mem.eql(u8, args[0], "disasm")) {
         if (args.len < 2 or args.len > 4) return error.InvalidArguments;
         try disasmCommand(allocator, writer, args[1], try parseSelection(args[2..]));
@@ -61,6 +68,7 @@ pub fn printUsage(writer: anytype) !void {
     try writer.writeAll(
         \\ghidra-zig
         \\  inspect <file>
+        \\  import <file> [--json]
         \\  disasm <file> [--function <name> | --addr-range <start>:<length>]
         \\  lift <file> [--function <name> | --addr-range <start>:<length>]
         \\  analyze <file> [--json]
@@ -87,6 +95,39 @@ fn inspectCommand(allocator: std.mem.Allocator, writer: anytype, path: []const u
         try writer.print(
             "  {s} addr=0x{x} size=0x{x} kind={s} binding={s}\n",
             .{ symbol.name, symbol.address, symbol.size, @tagName(symbol.kind), @tagName(symbol.binding) },
+        );
+    }
+}
+
+fn importCommand(allocator: std.mem.Allocator, writer: anytype, path: []const u8, emit_json: bool) !void {
+    var result = try importer.importElfFile(allocator, path);
+    defer result.deinit();
+
+    if (emit_json) {
+        try writeImportJson(writer, result);
+        try writer.writeByte('\n');
+        return;
+    }
+
+    try writer.print("format: {s}\n", .{@tagName(result.format)});
+    try writer.print("type: {s}\n", .{binaryTypeName(result.binary_type)});
+    try writer.print("entry: 0x{x}\n", .{result.entry_point});
+    try writer.print("sections: {d}\n", .{result.section_count});
+    try writer.print("segments: {d}\n", .{result.segment_count});
+    try writer.print("symbols: {d}\n", .{result.symbol_count});
+    try writer.print("function-seeds: {d}\n", .{result.function_seeds.len});
+    for (result.function_seeds) |seed| {
+        try writer.print("  0x{x} source={s}", .{ seed.entry_address, @tagName(seed.source) });
+        if (seed.name) |name| {
+            try writer.print(" name={s}", .{name});
+        }
+        try writer.writeByte('\n');
+    }
+    try writer.print("imports: {d}\n", .{result.imports.len});
+    for (result.imports) |item| {
+        try writer.print(
+            "  {s} addr=0x{x} kind={s} binding={s}\n",
+            .{ item.name, item.address, @tagName(item.kind), @tagName(item.binding) },
         );
     }
 }
@@ -346,6 +387,49 @@ fn writeAnalysisJson(writer: anytype, result: analysis.AnalysisResult) !void {
         try writer.writeAll("{\"name\":");
         try writeJsonString(writer, item.name);
         try writer.print(",\"address\":{d}}}", .{item.address});
+    }
+    try writer.writeAll("]}");
+}
+
+fn writeImportJson(writer: anytype, result: importer.ImportResult) !void {
+    try writer.writeAll("{\"schema_version\":1,\"format\":");
+    try writeJsonString(writer, @tagName(result.format));
+    try writer.writeAll(",\"type\":");
+    try writeJsonString(writer, binaryTypeName(result.binary_type));
+    try writer.print(
+        ",\"entry_point\":{d},\"section_count\":{d},\"segment_count\":{d},\"symbol_count\":{d},\"function_seed_count\":{d},\"import_count\":{d},\"function_seeds\":[",
+        .{
+            result.entry_point,
+            result.section_count,
+            result.segment_count,
+            result.symbol_count,
+            result.function_seeds.len,
+            result.imports.len,
+        },
+    );
+    for (result.function_seeds, 0..) |seed, index| {
+        if (index != 0) try writer.writeByte(',');
+        try writer.print("{{\"entry_address\":{d},\"source\":", .{seed.entry_address});
+        try writeJsonString(writer, @tagName(seed.source));
+        try writer.writeAll(",\"name\":");
+        if (seed.name) |name| {
+            try writeJsonString(writer, name);
+        } else {
+            try writer.writeAll("null");
+        }
+        try writer.writeByte('}');
+    }
+
+    try writer.writeAll("],\"imports\":[");
+    for (result.imports, 0..) |item, index| {
+        if (index != 0) try writer.writeByte(',');
+        try writer.writeAll("{\"name\":");
+        try writeJsonString(writer, item.name);
+        try writer.print(",\"address\":{d},\"kind\":", .{item.address});
+        try writeJsonString(writer, @tagName(item.kind));
+        try writer.writeAll(",\"binding\":");
+        try writeJsonString(writer, @tagName(item.binding));
+        try writer.writeByte('}');
     }
     try writer.writeAll("]}");
 }
