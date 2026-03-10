@@ -14,9 +14,21 @@ The first meaningful milestone is a native `x86-64 ELF` reverse-engineering core
 ## Current API surface
 
 - `loadElf` and `loadElfFile` for ELF parsing
+- `importBinary`, `importElf`, and `importElfFile` for import-stage summaries
 - `decodeInstruction` and `disassembleRange` for decoding
 - `liftRange` for IR lifting
 - `analyze` for CFG/function/call-edge discovery
+
+## Current performance focus
+
+The first performance claim is intentionally narrow: make headless import measurably faster than upstream Ghidra before widening scope.
+
+That phase isolates:
+
+- ELF parsing and owned binary modeling
+- initial function seed extraction
+- import symbol collection
+- a reproducible benchmark harness against upstream `analyzeHeadless`
 
 ## References
 

@@ -45,11 +45,24 @@ Usable first milestone.
 Implemented today:
 
 - `x86-64 ELF` loader with sections, symbols, and loadable segments
+- import-only API and CLI for measuring loader-stage work without full analysis
 - x86-64 decoder for a useful core instruction subset
 - IR lifting for decoded instructions
 - basic block discovery, function discovery, and direct call-edge analysis
-- CLI commands for `inspect`, `disasm`, `lift`, and `analyze`
+- CLI commands for `inspect`, `import`, `disasm`, `lift`, and `analyze`
 - integration tests against a real ELF fixture
+- benchmark harness for comparing `ghidra-zig import` against upstream headless `analyzeHeadless`
+
+## Why Zig First Pays Off
+
+The first place Zig should win here is not a GUI rewrite. It is the import path:
+
+- ELF parsing and ownership are explicit, allocator-aware, and cheap to profile
+- there is no VM startup tax for a native headless import command
+- the loader can pre-size buffers directly from ELF metadata and avoid avoidable churn
+- the result is easy to benchmark as a narrow, defensible claim before broader feature work
+
+That is why the current performance target is concrete: aim for a 20% wall-clock gain on headless import before chasing wider parity.
 
 ## Build
 
@@ -63,9 +76,19 @@ zig build run -- --help
 
 ```sh
 zig build run -- inspect ./sample.elf
+zig build run -- import ./sample.elf --json
 zig build run -- disasm ./sample.elf --function caller
 zig build run -- lift ./sample.elf --function caller
 zig build run -- analyze ./sample.elf --json
+```
+
+## Benchmark
+
+The benchmark harness lives under `bench/` and compares the new import path against upstream Ghidra headless import.
+
+```sh
+python3 ./bench/import_bench.py
+python3 ./bench/import_bench.py --ghidra-headless /path/to/analyzeHeadless
 ```
 
 ## References
